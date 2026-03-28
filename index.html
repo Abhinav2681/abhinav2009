@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>College ERP: Attendance & Leaves</title>
+    <style>
+        /* Dark Theme Variables */
+        :root {
+            --bg-main: #121212;
+            --bg-card: #1E1E1E;
+            --bg-hover: #2D2D2D;
+            --text-main: #E0E0E0;
+            --text-muted: #9E9E9E;
+            --accent: #00E5FF;
+            --success: #00E676;
+            --danger: #FF1744;
+            --warning: #FFEA00;
+            --border: #333333;
+        }
+
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; margin: 0; padding: 0; }
+        body { background-color: var(--bg-main); color: var(--text-main); padding: 20px; line-height: 1.6; }
+        
+        /* Utility Classes */
+        .hidden { display: none !important; }
+        .text-center { text-align: center; }
+        .mt-20 { margin-top: 20px; }
+        
+        .header { text-align: center; margin-bottom: 20px; }
+        .header h1 { color: var(--accent); letter-spacing: 1px; }
+        .live-clock { font-family: monospace; font-size: 1.2rem; color: var(--text-muted); margin-top: 5px; }
+
+        .container { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+        .card { background: var(--bg-card); padding: 20px; border-radius: 10px; border: 1px solid var(--border); box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+
+        /* Login Screen */
+        .login-box { max-width: 400px; margin: 50px auto; text-align: center; }
+        .login-btn { width: 100%; margin: 10px 0; padding: 15px; font-size: 1.1rem; }
+
+        /* Forms & Inputs */
+        input, textarea { width: 100%; padding: 12px; margin-bottom: 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-main); color: var(--text-main); }
+        input:focus, textarea:focus { outline: 1px solid var(--accent); }
+        .flex-form { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+        .flex-form input { flex: 1; min-width: 150px; margin-bottom: 0; }
+
+        /* Buttons */
+        button { padding: 10px 15px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; color: #121212; }
+        button:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-primary { background-color: var(--accent); }
+        .btn-outline { background-color: transparent; border: 1px solid var(--accent); color: var(--accent); }
+        .btn-outline:hover { background-color: var(--accent); color: #121212; }
+        .btn-success { background-color: var(--success); color: #121212; }
+        .btn-danger { background-color: var(--danger); color: white; }
+        .btn-sm { padding: 6px 10px; font-size: 13px; }
+
+        /* Navigation Tabs */
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px;}
+        .tab-btn { background: transparent; color: var(--text-muted); border: none; font-size: 1.1rem; }
+        .tab-btn.active { color: var(--accent); border-bottom: 2px solid var(--accent); border-radius: 0; }
+
+        /* Tables */
+        .table-wrapper { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { color: var(--accent); font-weight: 600; text-transform: uppercase; font-size: 13px; }
+        tr:hover { background-color: var(--bg-hover); }
+        .status-badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+
+        /* Status Colors */
+        .good { color: var(--success); } .warn { color: var(--warning); } .poor { color: var(--danger); }
+        .bg-pending { background-color: var(--warning); color: #121212; }
+        .bg-approved { background-color: var(--success); color: #121212; }
+        .bg-rejected { background-color: var(--danger); color: white; }
+
+        /* Logs & Email Simulation */
+        .log-box { background: var(--bg-main); padding: 15px; border-radius: 6px; font-family: monospace; max-height: 200px; overflow-y: auto; color: var(--success); border: 1px solid var(--border); }
+        .email-alert { color: var(--warning); }
+        .email-danger { color: var(--danger); }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>[ SYSTEM.ERP ]</h1>
+        <div class="live-clock" id="clockDisplay">00:00:00</div>
+    </div>
+
+    <div class="container" id="loginScreen">
+        <div class="card login-box">
+            <h2>Select Portal</h2>
+            <p class="mt-20" style="color: var(--text-muted); margin-bottom: 20px;">Choose your role to continue</p>
+            <button class="btn-primary login-btn" onclick="openStudentPortal()">🎓 Student Portal</button>
+            <button class="btn-outline login-btn" onclick="openTeacherPortal()">👨‍🏫 Teacher Portal (Protected)</button>
+        </div>
+    </div>
+
+    <div class="container hidden" id="studentPortal">
+        <button class="btn-outline" onclick="logout()">← Back to Login</button>
+        <div class="card mt-20 text-center" id="studentAuth">
+            <h3>Student Authentication</h3>
+            <input type="text" id="authRollNo" placeholder="Enter your Roll Number" style="max-width: 300px; margin-top: 15px;">
+            <br>
+            <button class="btn-primary" onclick="studentLogin()">Login</button>
+        </div>
+
+        <div class="card hidden mt-20" id="studentDashboard">
+            <h2 style="color: var(--accent);">Welcome, <span id="stNameDisplay"></span></h2>
+            <p>Your Current Attendance: <b id="stAttDisplay"></b>%</p>
+            
+            <hr style="border-color: var(--border); margin: 20px 0;">
+            
+            <h3>Apply for Leave</h3>
+            <form class="mt-20" onsubmit="submitLeave(event)">
+                <input type="date" id="leaveDate" required>
+                <textarea id="leaveReason" rows="3" placeholder="Reason for leave..." required></textarea>
+                <button type="submit" class="btn-primary">Submit Leave Request</button>
+            </form>
+            <p id="leaveMsg" style="color: var(--success); margin-top: 10px;"></p>
+        </div>
+    </div>
+
+    <div class="container hidden" id="teacherPortal">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <button class="btn-outline" onclick="logout()">← Logout</button>
+            <button class="btn-outline" style="border-color: var(--warning); color: var(--warning);" onclick="simulateEmails()">📧 Run End-of-Day System</button>
+        </div>
+
+        <div class="card mt-20">
+            <div class="tabs">
+                <button class="tab-btn active" id="tabDashboard" onclick="switchTab('dashboard')">Attendance Dashboard</button>
+                <button class="tab-btn" id="tabLeaves" onclick="switchTab('leaves')">Leave Requests <span id="leaveBadge" style="color:var(--warning);"></span></button>
+            </div>
+
+            <div id="viewDashboard">
+                <form class="flex-form" id="addForm" onsubmit="addStudent(event)">
+                    <input type="text" id="rollNo" placeholder="Roll Number" required>
+                    <input type="text" id="studentName" placeholder="Student Name" required>
+                    <button type="submit" class="btn-primary">➕ Add</button>
+                </form>
+
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Roll</th>
+                                <th>Name</th>
+                                <th>Record</th>
+                                <th>Status</th>
+                                <th>Mark Attendance</th>
+                            </tr>
+                        </thead>
+                        <tbody id="studentList"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="viewLeaves" class="hidden">
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Roll No</th>
+                                <th>Reason</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaveList"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="emailLogContainer" class="hidden mt-20">
+                <h3 style="color: var(--warning); margin-bottom: 10px;">End-of-Day Dispatch Log</h3>
+                <div class="log-box" id="emailLog"></div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // --- DATA MANAGEMENT ---
+        let students = JSON.parse(localStorage.getItem('erp_students')) || [];
+        let leaveRequests = JSON.parse(localStorage.getItem('erp_leaves')) || [];
+        let currentStudent = null;
+
+        const TEACHER_PASSCODE = "admin123";
+
+        function saveData() {
+            localStorage.setItem('erp_students', JSON.stringify(students));
+            localStorage.setItem('erp_leaves', JSON.stringify(leaveRequests));
+        }
+
+        // --- CLOCK ---
+        setInterval(() => {
+            document.getElementById('clockDisplay').innerText = new Date().toLocaleTimeString('en-US');
+        }, 1000);
+
+        // --- NAVIGATION & LOGIN ---
+        function hideAll() {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('studentPortal').classList.add('hidden');
+            document.getElementById('teacherPortal').classList.add('hidden');
+        }
+
+        function openStudentPortal() {
+            hideAll();
+            document.getElementById('studentPortal').classList.remove('hidden');
+            document.getElementById('studentAuth').classList.remove('hidden');
+            document.getElementById('studentDashboard').classList.add('hidden');
+        }
+
+        function openTeacherPortal() {
+            const code = prompt("Enter Teacher Passcode (Hint: admin123):");
+            if (code === TEACHER_PASSCODE) {
+                hideAll();
+                document.getElementById('teacherPortal').classList.remove('hidden');
+                renderTeacherDashboard();
+                renderLeaves();
+            } else if (code !== null) {
+                alert("Incorrect Passcode!");
+            }
+        }
+
+        function logout() {
+            currentStudent = null;
+            hideAll();
+            document.getElementById('loginScreen').classList.remove('hidden');
+            document.getElementById('emailLogContainer').classList.add('hidden');
+        }
+
+        function switchTab(tab) {
+            document.getElementById('viewDashboard').classList.add('hidden');
+            document.getElementById('viewLeaves').classList.add('hidden');
+            document.getElementById('tabDashboard').classList.remove('active');
+            document.getElementById('tabLeaves').classList.remove('active');
+
+            if(tab === 'dashboard') {
+                document.getElementById('viewDashboard').classList.remove('hidden');
+                document.getElementById('tabDashboard').classList.add('active');
+            } else {
+                document.getElementById('viewLeaves').classList.remove('hidden');
+                document.getElementById('tabLeaves').classList.add('active');
+                renderLeaves();
+            }
+        }
+
+        // --- STUDENT LOGIC ---
+        function studentLogin() {
+            const roll = document.getElementById('authRollNo').value.trim();
+            currentStudent = students.find(s => s.roll === roll);
+            
+            if (currentStudent) {
+                document.getElementById('studentAuth').classList.add('hidden');
+                document.getElementById('studentDashboard').classList.remove('hidden');
+                
+                document.getElementById('stNameDisplay').innerText = currentStudent.name;
+                const percent = currentStudent.total === 0 ? 0 : Math.round((currentStudent.attended / currentStudent.total) * 100);
+                document.getElementById('stAttDisplay').innerText = percent;
+            } else {
+                alert("Roll Number not found in system. Please contact your teacher.");
+            }
+        }
+
+        function submitLeave(e) {
+            e.preventDefault();
+            const date = document.getElementById('leaveDate').value;
+            const reason = document.getElementById('leaveReason').value;
+
+            leaveRequests.unshift({
+                id: Date.now().toString(),
+                roll: currentStudent.roll,
+                name: currentStudent.name,
+                date: date,
+                reason: reason,
+                status: 'Pending'
+            });
+
+            saveData();
+            document.getElementById('leaveReason').value = "";
+            document.getElementById('leaveMsg').innerText = "✅ Leave request submitted to teacher.";
+            setTimeout(() => { document.getElementById('leaveMsg').innerText = ""; }, 3000);
+        }
+
+        // --- TEACHER LOGIC (ATTENDANCE) ---
+        function addStudent(e) {
+            e.preventDefault();
+            const roll = document.getElementById('rollNo').value.trim();
+            const name = document.getElementById('studentName').value.trim();
+            if(students.some(s => s.roll === roll)) { alert("Roll Number exists!"); return; }
+            students.push({ id: Date.now().toString(), roll, name, attended: 0, total: 0 });
+            saveData();
+            document.getElementById('addForm').reset();
+            renderTeacherDashboard();
+        }
+
+        function mark(id, isPresent) {
+            const student = students.find(s => s.id === id);
+            if (student) {
+                student.total++;
+                if (isPresent) student.attended++;
+                saveData();
+                renderTeacherDashboard();
+            }
+        }
+
+        function renderTeacherDashboard() {
+            const tbody = document.getElementById('studentList');
+            tbody.innerHTML = "";
+            
+            students.forEach(s => {
+                const percent = s.total === 0 ? 0 : Math.round((s.attended / s.total) * 100);
+                let colorClass = percent >= 75 ? "good" : (percent < 60 && s.total > 0 ? "poor" : "warn");
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td><b>${s.roll}</b></td>
+                        <td>${s.name}</td>
+                        <td>${s.attended}/${s.total}</td>
+                        <td class="${colorClass}"><b>${percent}%</b></td>
+                        <td>
+                            <button class="btn-sm btn-success" onclick="mark('${s.id}', true)">P</button>
+                            <button class="btn-sm btn-danger" onclick="mark('${s.id}', false)">A</button>
+                        </td>
+                    </tr>
+                `;
+            });
+            updateLeaveBadge();
+        }
+
+        // --- TEACHER LOGIC (LEAVES) ---
+        function updateLeaveStatus(leaveId, newStatus) {
+            const leave = leaveRequests.find(l => l.id === leaveId);
+            if(leave) {
+                leave.status = newStatus;
+                
+                // If approved, automatically mark them present/exempt? 
+                // For this prototype, we'll just change the status badge.
+                saveData();
+                renderLeaves();
+            }
+        }
+
+        function renderLeaves() {
+            const tbody = document.getElementById('leaveList');
+            tbody.innerHTML = "";
+            
+            if(leaveRequests.length === 0) {
+                tbody.innerHTML = "<tr><td colspan='5' class='text-center' style='color:var(--text-muted);'>No leave requests.</td></tr>";
+            }
+
+            leaveRequests.forEach(l => {
+                let badgeClass = l.status === 'Pending' ? 'bg-pending' : (l.status === 'Approved' ? 'bg-approved' : 'bg-rejected');
+                
+                let actionButtons = "";
+                if(l.status === 'Pending') {
+                    actionButtons = `
+                        <button class="btn-sm btn-success" onclick="updateLeaveStatus('${l.id}', 'Approved')">Approve</button>
+                        <button class="btn-sm btn-danger" onclick="updateLeaveStatus('${l.id}', 'Rejected')">Reject</button>
+                    `;
+                }
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${l.date}</td>
+                        <td><b>${l.roll}</b></td>
+                        <td>${l.reason}</td>
+                        <td><span class="status-badge ${badgeClass}">${l.status}</span></td>
+                        <td>${actionButtons}</td>
+                    </tr>
+                `;
+            });
+            updateLeaveBadge();
+        }
+
+        function updateLeaveBadge() {
+            const pendingCount = leaveRequests.filter(l => l.status === 'Pending').length;
+            document.getElementById('leaveBadge').innerText = pendingCount > 0 ? `(${pendingCount} New)` : "";
+        }
+
+        // --- EMAIL NOTIFICATION SIMULATION ---
+        function simulateEmails() {
+            const logContainer = document.getElementById('emailLogContainer');
+            const logBox = document.getElementById('emailLog');
+            logContainer.classList.remove('hidden');
+            logBox.innerHTML = "Initializing End-of-Day System...<br>";
+            
+            setTimeout(() => {
+                logBox.innerHTML += `System Date: ${new Date().toLocaleDateString()}<br>`;
+                logBox.innerHTML += `Scanning ${students.length} student records...<br><br>`;
+                
+                let emailsSent = 0;
+
+                students.forEach(s => {
+                    const percent = s.total === 0 ? 0 : Math.round((s.attended / s.total) * 100);
+                    
+                    // Simulate standard Daily Email
+                    logBox.innerHTML += `> Sending daily log to ${s.roll}@college.edu... OK<br>`;
+                    
+                    // Simulate Low Attendance Warning Alert
+                    if(percent < 75 && s.total > 0) {
+                        let alertClass = percent < 60 ? "email-danger" : "email-alert";
+                        logBox.innerHTML += `<span class="${alertClass}">  [ALERT] Low attendance detected (${percent}%). Warning email sent to student & parents.</span><br>`;
+                        emailsSent++;
+                    }
+                });
+
+                logBox.innerHTML += `<br><b>Job Complete. ${emailsSent} warnings dispatched.</b>`;
+                logBox.scrollTop = logBox.scrollHeight; // Auto scroll to bottom
+            }, 1000);
+        }
+
+    </script>
+</body>
+</html>
